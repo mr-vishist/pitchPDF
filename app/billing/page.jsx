@@ -15,9 +15,7 @@ export default function BillingPage() {
     // Fetch user subscription details
     useEffect(() => {
         if (user) {
-            // In a real app, this should be a dedicated API call or getting data from AuthGuard
-            // We'll trust check-entitlement for now to get status
-            fetch('/api/check-entitlement', {
+            fetch('/api/billing-details', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ uid: user.uid })
@@ -54,7 +52,7 @@ export default function BillingPage() {
         }
     };
 
-    const isSubscribed = subscriptionData?.reason === 'subscription';
+    const isSubscribed = subscriptionData?.status === 'active';
     const credits = subscriptionData?.credits || 0;
 
     if (loading) return <AuthenticatedLayout title="Billing & Plans"><div>Loading...</div></AuthenticatedLayout>;
