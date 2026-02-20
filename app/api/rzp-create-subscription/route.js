@@ -20,29 +20,7 @@ export async function POST(request) {
         let planId = process.env.RAZORPAY_PLAN_ID;
 
         if (!planId) {
-            // Fallback: This is not ideal for production concurrency, but works for setup.
-            // Better to create plan manually and set ID.
-            // We'll return error asking for Plan ID configuration.
-            // OR, we can assume a specific behaviour for "test mode" to create dynamic plans.
-
-            // Let's CREATE a plan dynamically if none provided, but this creates duplicates.
-            // Best Practice: Use a known Plan ID.
-            // I'll create a plan named "PitchPDF Unlimited" if I can't find one? 
-            // No, let's create a fresh subscription against a new plan every time is bad.
-
-            // Simplification: Create a new Plan now for demonstration if variable missing.
-            const plan = await razorpay.plans.create({
-                period: "monthly",
-                interval: 1,
-                item: {
-                    name: "PitchPDF Unlimited",
-                    amount: 29900, // ₹299
-                    currency: "INR",
-                    description: "Unlimited PDF Generation"
-                }
-            });
-            planId = plan.id;
-            console.log("Created Temporary Plan:", planId);
+            return NextResponse.json({ error: 'Razorpay Plan ID not configured' }, { status: 500 });
         }
 
         // Create Subscription
