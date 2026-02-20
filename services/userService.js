@@ -1,5 +1,5 @@
 import { db } from '../firebase/firebase';
-import { doc, getDoc, updateDoc, setDoc, increment } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, setDoc, increment, collection, addDoc, query, orderBy, getDocs } from 'firebase/firestore';
 
 /**
  * Checks if a user has access to generate a PDF.
@@ -84,4 +84,62 @@ export async function setSubscriptionStatus(uid, status, subscriptionId = null) 
     }
 
     await setDoc(userRef, updateData, { merge: true });
+}
+
+/**
+ * Records a payment transaction in the user's history.
+ * @param {string} uid - The user's ID.
+ * @param {Object} paymentData - The payment details.
+ * @param {string} paymentData.id - The payment ID (e.g. from Razorpay).
+ * @param {number} paymentData.amount - The amount in main currency unit.
+ * @param {string} paymentData.currency - The currency code.
+ * @param {string} paymentData.status - The payment status.
+ * @param {string} paymentData.description - Description of the payment.
+ */
+export async function recordPayment(uid, paymentData) {
+    if (!uid) return;
+    try {
+        const paymentId = paymentData.id;
+        const dataToSave = {
+            ...paymentData,
+            date: paymentData.date || new Date()
+        };
+
+        if (paymentId) {
+            const paymentRef = doc(db, 'users', uid, 'payments', paymentId);
+            await setDoc(paymentRef, dataToSave, { merge: true });
+        } else {
+            const paymentsRef = collection(db, 'users', uid, 'payments');
+            await addDoc(paymentsRef, dataToSave);
+        }
+    } catch (error) {
+        console.error('Error recording payment:', error);
+    }
+}
+
+/**
+ * Fetches payment history for a user.
+ * @param {string} uid - The user's ID.
+ * @returns {Promise<Array>} Array of payment objects.
+ */
+export async function getPaymentHistory(uid) {
+    if (!uid) return [];
+    try {
+        const paymentsRef = collection(db, 'users', uid, 'payments');
+        const q = query(paymentsRef, orderBy('date', 'desc'));
+        const querySnapshot = await getDocs(q);
+
+        return querySnapshot.docs.map(doc => {
+            const data = doc.data();
+            return {
+                id: doc.id,
+                ...data,
+                // Convert Firestore Timestamp to ISO string if needed, or JS Date
+                date: data.date?.toDate ? data.date.toDate().toISOString() : new Date(data.date).toISOString()
+            };
+        });
+    } catch (error) {
+        console.error('Error fetching payment history:', error);
+        return [];
+    }
 }

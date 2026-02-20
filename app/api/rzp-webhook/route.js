@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import Razorpay from 'razorpay';
-import { addCredits, setSubscriptionStatus, getUserEntitlement } from '@/services/userService';
+import { addCredits, setSubscriptionStatus, getUserEntitlement, recordPayment } from '@/services/userService';
 
 export async function POST(request) {
     try {
@@ -68,6 +68,27 @@ async function handlePaymentCaptured(paymentEntity) {
     const notes = paymentEntity.notes || {};
     const uid = notes.userId;
     const type = notes.type;
+
+    if (uid) {
+        // Record payment for history
+        let description = 'Payment';
+        if (type === 'single_pdf') {
+            description = 'Single PDF Credit';
+        } else if (paymentEntity.description) {
+            description = paymentEntity.description;
+        } else if (notes.subscription_id || paymentEntity.subscription_id) {
+            description = 'Pro Subscription';
+        }
+
+        await recordPayment(uid, {
+            id: paymentEntity.id,
+            amount: paymentEntity.amount / 100, // Convert paise to main unit
+            currency: paymentEntity.currency,
+            status: paymentEntity.status,
+            description: description,
+            date: new Date(paymentEntity.created_at * 1000) // created_at is unix timestamp in seconds
+        });
+    }
 
     if (uid && type === 'single_pdf') {
         const amount = paymentEntity.amount;
