@@ -10,13 +10,14 @@ export default function BillingPage() {
     const { user } = useAuthGuard();
     const [showPaywall, setShowPaywall] = useState(false);
     const [subscriptionData, setSubscriptionData] = useState(null);
+    const [paymentHistory, setPaymentHistory] = useState([]);
     const [loading, setLoading] = useState(true);
+    const [historyLoading, setHistoryLoading] = useState(true);
 
     // Fetch user subscription details
     useEffect(() => {
         if (user) {
-            // In a real app, this should be a dedicated API call or getting data from AuthGuard
-            // We'll trust check-entitlement for now to get status
+            // Fetch entitlement
             fetch('/api/check-entitlement', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -30,6 +31,24 @@ export default function BillingPage() {
                 .catch(err => {
                     console.error(err);
                     setLoading(false);
+                });
+
+            // Fetch payment history
+            fetch('/api/user/payments', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ uid: user.uid })
+            })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.payments) {
+                        setPaymentHistory(data.payments);
+                    }
+                    setHistoryLoading(false);
+                })
+                .catch(err => {
+                    console.error('Error fetching payment history:', err);
+                    setHistoryLoading(false);
                 });
         }
     }, [user]);
@@ -140,7 +159,7 @@ export default function BillingPage() {
                 </div>
             </div>
 
-            {/* Payment History Placeholder */}
+            {/* Payment History Section */}
             <div className={styles.section}>
                 <h2 className={styles.sectionTitle}>Payment History</h2>
                 <div className={styles.historyTable}>
@@ -150,13 +169,25 @@ export default function BillingPage() {
                         <span>Amount</span>
                         <span>Status</span>
                     </div>
-                    {/* Static placeholder for now as requested by user flow "Payment History" but backend support not fully built yet */}
-                    <div className={styles.historyRow}>
-                        <span data-label="Date">{new Date().toLocaleDateString()}</span>
-                        <span data-label="Description">{isSubscribed ? 'Pro Subscription' : (credits > 0 ? 'Single PDF Credit' : 'No payments yet')}</span>
-                        <span data-label="Amount">{isSubscribed ? '₹299.00' : (credits > 0 ? '₹99.00' : '-')}</span>
-                        <span data-label="Status">{isSubscribed || credits > 0 ? 'Paid' : '-'}</span>
-                    </div>
+
+                    {historyLoading ? (
+                        <div className={styles.historyRow}>
+                            <span style={{gridColumn: '1 / -1', textAlign: 'center'}}>Loading history...</span>
+                        </div>
+                    ) : paymentHistory.length > 0 ? (
+                        paymentHistory.map((payment) => (
+                            <div key={payment.id} className={styles.historyRow}>
+                                <span data-label="Date">{new Date(payment.date).toLocaleDateString()}</span>
+                                <span data-label="Description">{payment.description || 'Payment'}</span>
+                                <span data-label="Amount">₹{typeof payment.amount === 'number' ? payment.amount.toFixed(2) : payment.amount}</span>
+                                <span data-label="Status" style={{textTransform: 'capitalize'}}>{payment.status || 'Paid'}</span>
+                            </div>
+                        ))
+                    ) : (
+                        <div className={styles.historyRow}>
+                            <span style={{gridColumn: '1 / -1', textAlign: 'center', color: '#666'}}>No payments yet</span>
+                        </div>
+                    )}
                 </div>
             </div>
         </AuthenticatedLayout>
