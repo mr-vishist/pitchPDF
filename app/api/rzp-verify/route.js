@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { addCredits, setSubscriptionStatus } from '@/services/userService';
+import { addCredits, setSubscriptionStatus, addCreditsWithIdempotency } from '@/services/userService';
 
 export async function POST(request) {
     try {
@@ -35,7 +35,7 @@ export async function POST(request) {
             if (paymentType === 'subscription') {
                 await setSubscriptionStatus(userId, 'active', razorpay_subscription_id);
             } else {
-                await addCredits(userId, 1);
+                await addCreditsWithIdempotency(userId, 1, razorpay_payment_id);
             }
 
             return NextResponse.json({ success: true });

@@ -1,5 +1,5 @@
-import { db } from '../firebase/firebase';
-import { doc, getDoc, updateDoc, setDoc, increment } from 'firebase/firestore';
+import { db } from '../firebase/firebase.js';
+import { doc, getDoc, updateDoc, setDoc, increment, runTransaction, serverTimestamp } from 'firebase/firestore';
 
 /**
  * Checks if a user has access to generate a PDF.
@@ -65,6 +65,53 @@ export async function addCredits(uid, amount) {
     await setDoc(userRef, {
         credits: increment(amount)
     }, { merge: true });
+}
+
+/**
+ * Adds credits to a user with idempotency check.
+ * @param {string} uid
+ * @param {number} amount
+ * @param {string} paymentId
+ */
+export async function addCreditsWithIdempotency(uid, amount, paymentId) {
+    if (!paymentId) {
+        console.warn('No paymentId provided for addCreditsWithIdempotency, falling back to addCredits');
+        await addCredits(uid, amount);
+        return { success: true, processed: false, fallback: true };
+    }
+
+    try {
+        const result = await runTransaction(db, async (transaction) => {
+            const paymentRef = doc(db, 'processed_payments', paymentId);
+            const paymentDoc = await transaction.get(paymentRef);
+
+            if (paymentDoc.exists()) {
+                return { success: true, processed: true };
+            }
+
+            const userRef = doc(db, 'users', uid);
+
+            // Record payment
+            transaction.set(paymentRef, {
+                uid,
+                amount,
+                processedAt: serverTimestamp(),
+                method: 'addCreditsWithIdempotency'
+            });
+
+            // Add credits
+            transaction.set(userRef, {
+                credits: increment(amount)
+            }, { merge: true });
+
+            return { success: true, processed: false };
+        });
+
+        return result;
+    } catch (error) {
+        console.error('Error in addCreditsWithIdempotency:', error);
+        throw error;
+    }
 }
 
 /**

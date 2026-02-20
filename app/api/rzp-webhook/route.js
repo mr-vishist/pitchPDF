@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import Razorpay from 'razorpay';
-import { addCredits, setSubscriptionStatus, getUserEntitlement } from '@/services/userService';
+import { addCredits, setSubscriptionStatus, getUserEntitlement, addCreditsWithIdempotency } from '@/services/userService';
 
 export async function POST(request) {
     try {
@@ -74,8 +74,8 @@ async function handlePaymentCaptured(paymentEntity) {
         // Optional: Verify amount is 9900 (₹99) to prevent tampering if creating order from frontend
 
         console.log(`Adding credit for user ${uid}`);
-        // Idempotency: Ideally checking paymentEntity.id against processed payments
-        await addCredits(uid, 1);
+        const result = await addCreditsWithIdempotency(uid, 1, paymentEntity.id);
+        console.log(`Credit addition result for ${uid}:`, result);
     }
 }
 
