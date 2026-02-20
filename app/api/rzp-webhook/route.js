@@ -71,7 +71,11 @@ async function handlePaymentCaptured(paymentEntity) {
 
     if (uid && type === 'single_pdf') {
         const amount = paymentEntity.amount;
-        // Optional: Verify amount is 9900 (₹99) to prevent tampering if creating order from frontend
+        // Verify amount is 9900 (₹99) to prevent tampering
+        if (amount !== 9900) {
+            console.error(`Invalid payment amount: ${amount} (expected 9900) for user ${uid}`);
+            return;
+        }
 
         console.log(`Adding credit for user ${uid}`);
         // Idempotency: Ideally checking paymentEntity.id against processed payments
