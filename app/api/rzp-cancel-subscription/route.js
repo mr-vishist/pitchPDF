@@ -1,12 +1,14 @@
 import { NextResponse } from 'next/server';
 import Razorpay from 'razorpay';
-import { setSubscriptionStatus } from '@/services/userService';
-import { db } from '@/firebase/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { setSubscriptionStatus, getUserSubscriptionId } from '@/services/userService';
 
 export async function POST(request) {
     try {
         const { uid } = await request.json();
+
+        if (!uid) {
+            return NextResponse.json({ error: 'User ID required' }, { status: 400 });
+        }
 
         if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
             return NextResponse.json({ error: 'Server config error' }, { status: 500 });
@@ -18,15 +20,7 @@ export async function POST(request) {
         });
 
         // 1. Get User's Subscription ID
-        const userRef = doc(db, 'users', uid);
-        const userSnap = await getDoc(userRef);
-
-        if (!userSnap.exists()) {
-            return NextResponse.json({ error: 'User not found' }, { status: 404 });
-        }
-
-        const userData = userSnap.data();
-        const subscriptionId = userData.razorpaySubscriptionId;
+        const subscriptionId = await getUserSubscriptionId(uid);
 
         if (!subscriptionId) {
             return NextResponse.json({ error: 'No active subscription found' }, { status: 400 });
