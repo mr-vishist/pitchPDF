@@ -1,8 +1,6 @@
 import { NextResponse } from 'next/server';
 import Razorpay from 'razorpay';
-import { setSubscriptionStatus } from '@/services/userService';
-import { db } from '@/firebase/firebase';
-import { doc, getDoc } from 'firebase/firestore';
+import { setSubscriptionStatus, getUserSubscriptionId } from '@/services/userService';
 
 export async function POST(request) {
     try {
@@ -18,25 +16,13 @@ export async function POST(request) {
         });
 
         // 1. Get User's Subscription ID
-        const userRef = doc(db, 'users', uid);
-        const userSnap = await getDoc(userRef);
-
-        if (!userSnap.exists()) {
-            return NextResponse.json({ error: 'User not found' }, { status: 404 });
-        }
-
-        const userData = userSnap.data();
-        const subscriptionId = userData.razorpaySubscriptionId;
+        const subscriptionId = await getUserSubscriptionId(uid);
 
         if (!subscriptionId) {
             return NextResponse.json({ error: 'No active subscription found' }, { status: 400 });
         }
 
         // 2. Cancel on Razorpay
-        // cancel(subscriptionId, cancelAtCycleEnd)
-        // If cancelAtCycleEnd is true, it cancels at end of cycle. If false, immediate.
-        // Let's do immediate for now or verify API.
-
         await razorpay.subscriptions.cancel(subscriptionId);
 
         // 3. Update Firestore
